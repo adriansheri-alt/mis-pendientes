@@ -101,6 +101,10 @@
 <div class="hoja-fondo" id="hojaFondo"><div class="hoja" id="hoja"></div></div>
 
 <script>
+// Va aparte para atrapar también errores de sintaxis del script principal.
+window.addEventListener("error", function (ev) { var a = document.getElementById("app"); if (a && a.textContent.indexOf("Cargando") === 0) a.innerHTML = '<div class="llave"><h3 style="margin-top:0">Error en este navegador</h3><p style="color:#64748b"></p></div>', a.querySelector("p").textContent = ev.message || "error"; });
+</script>
+<script>
 const API = "https://tmeyishxsmcxwcutrfuj.supabase.co/functions/v1/pendientes";
 const EMP = { FMX: "Formexa", SBX: "Sabeamex", ORA: "Oráculo", PER: "Personal" };
 const URGENTE_DIAS = 7;
@@ -124,7 +128,12 @@ const fcorta = (s) => new Intl.DateTimeFormat("es-MX", { timeZone: "UTC", weekda
   .format(new Date(s + "T12:00:00Z")).replace(/[.,]/g, "").replace(/ de /g, " ");
 
 async function api(metodo, cuerpo) {
-  const r = await fetch(API, { method: metodo, headers: { "x-llave": llave, "content-type": "application/json" }, body: cuerpo ? JSON.stringify(cuerpo) : undefined });
+  // Nunca se queda pensando: a los 20 s corta y lo dice.
+  const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 20000);
+  let r;
+  try { r = await fetch(API, { method: metodo, headers: { "x-llave": llave, "content-type": "application/json" }, body: cuerpo ? JSON.stringify(cuerpo) : undefined, signal: ctl.signal }); }
+  catch (e) { throw new Error(e.name === "AbortError" ? "la base tardó demasiado en contestar" : "sin conexión con la base (" + e.message + ")"); }
+  finally { clearTimeout(t); }
   const d = await r.json().catch(() => ({ error: "Respuesta inválida" }));
   if (r.status === 401) { try { localStorage.removeItem("pend_llave"); } catch (e) {} llave = ""; pintarLlave("La llave no es válida."); throw new Error("llave"); }
   if (!r.ok || d.error) throw new Error(d.error || "Error");
@@ -136,7 +145,12 @@ function mostrarError(t) { const e = $("error"); e.textContent = t; e.style.disp
 async function cargar() {
   if (!llave) return pintarLlave();
   try { estado.datos = await api("GET"); mostrarError(""); pintar(); }
-  catch (e) { if (e.message !== "llave") mostrarError("No pude cargar: " + e.message); }
+  catch (e) {
+    if (e.message === "llave") return;
+    if (!estado.datos) $("app").innerHTML = `<div class="llave"><h3 style="margin-top:0">No pude cargar</h3>
+      <p style="color:var(--suave)">${esc(e.message)}.</p><button class="boton primario" onclick="this.disabled=true;this.textContent='Cargando…';cargar()">Reintentar</button></div>`;
+    else mostrarError("No pude actualizar: " + e.message);
+  }
 }
 
 function pintarLlave(msg) {
