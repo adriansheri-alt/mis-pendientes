@@ -1,0 +1,12 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Prueba</title></head>
+<body style="background:#fff;color:#111;font:18px -apple-system,sans-serif;padding:24px">
+<h2>1. La página sí llegó ✅</h2>
+<p id="js">2. JavaScript: no corre ❌</p>
+<p id="red">3. Conexión con la base: probando…</p>
+<script>
+document.getElementById("js").textContent = "2. JavaScript corre ✅";
+var c = new AbortController(); setTimeout(function(){ c.abort(); }, 15000);
+fetch("https://tmeyishxsmcxwcutrfuj.supabase.co/functions/v1/pendientes", { signal: c.signal })
+  .then(function(r){ document.getElementById("red").textContent = "3. La base contesta ✅ (" + r.status + ")"; })
+  .catch(function(e){ document.getElementById("red").textContent = "3. La base NO contesta ❌ (" + e.name + ": " + e.message + ")"; });
+</script></body></html>
